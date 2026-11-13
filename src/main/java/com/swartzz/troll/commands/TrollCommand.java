@@ -49,7 +49,8 @@ public class TrollCommand implements CommandExecutor, TabCompleter {
             }
             Player target = Bukkit.getPlayer(args[1]);
             if (target == null) {
-                player.sendMessage(ChatColor.RED + "Player not found: " + ChatColor.WHITE + args[1]);
+                player.sendMessage(ChatColor.RED + "Player is not online: " + ChatColor.WHITE + args[1]
+                        + ChatColor.RED + ". Trolls are cleared automatically when a player disconnects.");
                 return true;
             }
             plugin.getTrollManager().resetTrolls(target);

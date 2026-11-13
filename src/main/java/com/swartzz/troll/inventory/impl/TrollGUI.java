@@ -22,12 +22,12 @@ public class TrollGUI extends InventoryGUI {
     private final TrollPlugin plugin;
     private final Player target;
 
-    // 13 trolls laid out across 3 rows of 5 in a 54-slot inventory
+    // Trolls laid out across 3 rows of 5 in a 54-slot inventory
     // Rows 1-3 at positions 10-14, 19-23, 28-32 (with border padding)
     private static final int[] TROLL_SLOTS = {
             10, 11, 12, 13, 14,
             19, 20, 21, 22, 23,
-            28, 29, 30
+            28, 29, 30, 31, 32
     };
 
     public TrollGUI(TrollPlugin plugin, Player target) {

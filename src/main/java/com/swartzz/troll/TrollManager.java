@@ -1,9 +1,14 @@
 package com.swartzz.troll;
 
 import com.cryptomorin.xseries.XSound;
+import com.cryptomorin.xseries.XMaterial;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.entity.Villager;
@@ -34,6 +39,11 @@ public class TrollManager {
     private final Map<UUID, BukkitTask> hotbarTasks = new HashMap<>();
     private final Map<UUID, BukkitTask> fakeDeathTasks = new HashMap<>();
     private final Map<UUID, BukkitTask> gravityTasks = new HashMap<>();
+    private final Map<UUID, BukkitTask> phantomLootTasks = new HashMap<>();
+    private final Map<UUID, BukkitTask> fakeThreatTasks = new HashMap<>();
+    private final Map<UUID, BukkitTask> fakeThreatHideTasks = new HashMap<>();
+    private final Map<UUID, UUID> phantomLootItems = new HashMap<>();
+    private final Map<UUID, BossBar> fakeThreatBars = new HashMap<>();
     private final Map<UUID, UUID> hauntVillagers = new HashMap<>();
     private final Set<UUID> hauntCooldowns = new HashSet<>();
     private final Random random = new Random();
@@ -92,6 +102,8 @@ public class TrollManager {
             case HOTBAR_SHUFFLE -> startHotbarShuffleTask(target);
             case FAKE_DEATH -> startFakeDeathTask(target);
             case GRAVITY_FLIP -> startGravityFlipTask(target);
+            case PHANTOM_LOOT -> startPhantomLootTask(target);
+            case FAKE_THREAT -> startFakeThreatTask(target);
             default -> {}
         }
     }
@@ -109,6 +121,14 @@ public class TrollManager {
             case HOTBAR_SHUFFLE -> cancelTask(hotbarTasks, target.getUniqueId());
             case FAKE_DEATH -> cancelTask(fakeDeathTasks, target.getUniqueId());
             case GRAVITY_FLIP -> cancelTask(gravityTasks, target.getUniqueId());
+            case PHANTOM_LOOT -> {
+                cancelTask(phantomLootTasks, target.getUniqueId());
+                removePhantomLoot(target.getUniqueId());
+            }
+            case FAKE_THREAT -> {
+                cancelTask(fakeThreatTasks, target.getUniqueId());
+                clearFakeThreatDisplay(target.getUniqueId());
+            }
             default -> {}
         }
     }
@@ -141,6 +161,8 @@ public class TrollManager {
                 case HOTBAR_SHUFFLE -> startHotbarShuffleTask(player);
                 case FAKE_DEATH -> startFakeDeathTask(player);
                 case GRAVITY_FLIP -> startGravityFlipTask(player);
+                case PHANTOM_LOOT -> startPhantomLootTask(player);
+                case FAKE_THREAT -> startFakeThreatTask(player);
                 default -> {}
             }
         }
@@ -310,6 +332,113 @@ public class TrollManager {
         gravityTasks.put(uuid, task);
     }
 
+    private void startPhantomLootTask(Player target) {
+        UUID uuid = target.getUniqueId();
+        cancelTask(phantomLootTasks, uuid);
+        removePhantomLoot(uuid);
+        int[] intervals = {0};
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player == null || !player.isOnline()) {
+                cancelTask(phantomLootTasks, uuid);
+                removePhantomLoot(uuid);
+                return;
+            }
+
+            UUID itemUUID = phantomLootItems.get(uuid);
+            if (itemUUID != null) {
+                Entity entity = Bukkit.getEntity(itemUUID);
+                if (!(entity instanceof Item item) || item.isDead()) {
+                    phantomLootItems.remove(uuid);
+                } else if (item.getWorld().equals(player.getWorld())
+                        && item.getLocation().distanceSquared(player.getLocation()) <= 2.25) {
+                    removePhantomLoot(uuid);
+                }
+            }
+
+            if (++intervals[0] >= 40) {
+                intervals[0] = 0;
+                if (!phantomLootItems.containsKey(uuid)) spawnPhantomLoot(player);
+            }
+        }, 10L, 10L);
+        phantomLootTasks.put(uuid, task);
+    }
+
+    private void spawnPhantomLoot(Player player) {
+        String materialName = random.nextBoolean() ? "DIAMOND" : "EMERALD";
+        ItemStack loot = XMaterial.matchXMaterial(materialName)
+                .map(XMaterial::parseItem)
+                .orElse(null);
+        if (loot == null) return;
+
+        Location location = player.getLocation().clone().add(
+                random.nextDouble() * 8 - 4,
+                0.4,
+                random.nextDouble() * 8 - 4
+        );
+        Item item = player.getWorld().dropItem(location, loot);
+        item.setPickupDelay(0);
+        item.setTicksLived(5900);
+        item.setMetadata("trollPhantomLoot", new FixedMetadataValue(plugin, true));
+        phantomLootItems.put(player.getUniqueId(), item.getUniqueId());
+    }
+
+    private void startFakeThreatTask(Player target) {
+        UUID uuid = target.getUniqueId();
+        cancelTask(fakeThreatTasks, uuid);
+        clearFakeThreatDisplay(uuid);
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player == null || !player.isOnline()) {
+                cancelTask(fakeThreatTasks, uuid);
+                clearFakeThreatDisplay(uuid);
+                return;
+            }
+            showFakeThreat(player);
+        }, 600L, 600L);
+        fakeThreatTasks.put(uuid, task);
+    }
+
+    private void showFakeThreat(Player player) {
+        UUID uuid = player.getUniqueId();
+        clearFakeThreatDisplay(uuid);
+        boolean raid = random.nextBoolean();
+        BossBar bar = Bukkit.createBossBar(
+                raid ? "§c§lRAID INCOMING" : "§5§lWITHER APPROACHING",
+                raid ? BarColor.RED : BarColor.PURPLE,
+                raid ? BarStyle.SEGMENTED_10 : BarStyle.SOLID
+        );
+        bar.setProgress(1.0);
+        bar.addPlayer(player);
+        fakeThreatBars.put(uuid, bar);
+        XSound.matchXSound("ENTITY_WITHER_SPAWN").ifPresent(sound -> sound.play(player));
+
+        BukkitTask hideTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            fakeThreatHideTasks.remove(uuid);
+            BossBar activeBar = fakeThreatBars.remove(uuid);
+            if (activeBar != null) activeBar.removeAll();
+        }, 100L);
+        fakeThreatHideTasks.put(uuid, hideTask);
+    }
+
+    private void clearFakeThreatDisplay(UUID uuid) {
+        cancelTask(fakeThreatHideTasks, uuid);
+        BossBar bar = fakeThreatBars.remove(uuid);
+        if (bar != null) bar.removeAll();
+    }
+
+    private void removePhantomLoot(UUID playerUUID) {
+        UUID itemUUID = phantomLootItems.remove(playerUUID);
+        if (itemUUID == null) return;
+        Entity entity = Bukkit.getEntity(itemUUID);
+        if (entity != null) entity.remove();
+    }
+
+    public void onPhantomLootPickup(Item item) {
+        phantomLootItems.entrySet().removeIf(entry -> entry.getValue().equals(item.getUniqueId()));
+        item.remove();
+    }
+
     private boolean isLookingAt(Player player, Entity entity) {
         Vector toEntity = entity.getLocation().add(0, 1, 0).toVector()
                 .subtract(player.getEyeLocation().toVector());
@@ -347,12 +476,25 @@ public class TrollManager {
         hotbarTasks.values().forEach(BukkitTask::cancel);
         fakeDeathTasks.values().forEach(BukkitTask::cancel);
         gravityTasks.values().forEach(BukkitTask::cancel);
+        phantomLootTasks.values().forEach(BukkitTask::cancel);
+        fakeThreatTasks.values().forEach(BukkitTask::cancel);
+        fakeThreatHideTasks.values().forEach(BukkitTask::cancel);
         soundTasks.clear();
         tntTasks.clear();
         hauntTasks.clear();
         hotbarTasks.clear();
         fakeDeathTasks.clear();
         gravityTasks.clear();
+        phantomLootTasks.clear();
+        fakeThreatTasks.clear();
+        fakeThreatHideTasks.clear();
+        phantomLootItems.values().forEach(itemUUID -> {
+            Entity entity = Bukkit.getEntity(itemUUID);
+            if (entity != null) entity.remove();
+        });
+        phantomLootItems.clear();
+        fakeThreatBars.values().forEach(BossBar::removeAll);
+        fakeThreatBars.clear();
         hauntVillagers.forEach((playerUUID, villagerUUID) -> {
             Entity e = Bukkit.getEntity(villagerUUID);
             if (e != null) e.remove();

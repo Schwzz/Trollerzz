@@ -13,6 +13,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
@@ -127,7 +128,7 @@ public class TrollListener implements Listener {
         if (!plugin.getTrollManager().isActive(player.getUniqueId(), TrollType.PHANTOM_INVENTORY)) return;
         // Only intercept the player's own inventory (not chests, GUIs, etc.)
         if (event.getInventory().getType() != InventoryType.CRAFTING) return;
-        plugin.getServer().getScheduler().runTaskLater(plugin, () -> player.closeInventory(), 1L);
+        event.setCancelled(true);
     }
 
     @EventHandler
@@ -151,8 +152,7 @@ public class TrollListener implements Listener {
         if (!(event.getWhoClicked() instanceof Player)) return;
         Player player = (Player) event.getWhoClicked();
         if (!plugin.getTrollManager().isActive(player.getUniqueId(), TrollType.STICKY)) return;
-        String title = event.getView().getTitle();
-        if (title.contains("Trolling:") || title.equals("\u00A74Select a Player")) return;
+        if (plugin.getGuiManager().isManagedInventory(event.getView().getTopInventory())) return;
         event.setCancelled(true);
     }
 
@@ -161,6 +161,13 @@ public class TrollListener implements Listener {
         if (event.getEntity().hasMetadata("trollTNT")) {
             event.setCancelled(true);
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPhantomLootPickup(EntityPickupItemEvent event) {
+        if (!event.getItem().hasMetadata("trollPhantomLoot")) return;
+        event.setCancelled(true);
+        plugin.getTrollManager().onPhantomLootPickup(event.getItem());
     }
 
     @EventHandler

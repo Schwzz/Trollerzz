@@ -68,6 +68,16 @@ public enum TrollType {
             "&7Instantly closes the player's",
             "&7inventory every time they open it,",
             "&7making item management impossible."
+    )),
+    PHANTOM_LOOT("Phantom Loot", "DIAMOND", Arrays.asList(
+            "&7Fake diamonds or emeralds appear",
+            "&7nearby, then vanish when the player",
+            "&7gets close or tries to pick them up."
+    )),
+    FAKE_THREAT("Fake Threat", "WITHER_SKELETON_SKULL", Arrays.asList(
+            "&7Shows a target-only Wither or Raid",
+            "&7warning boss bar with a scary sound.",
+            "&7No boss or raid actually spawns."
     ));
 
     private final String displayName;

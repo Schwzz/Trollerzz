@@ -28,6 +28,10 @@ public class GUIManager {
         activeInventories.remove(inventory);
     }
 
+    public boolean isManagedInventory(Inventory inventory) {
+        return activeInventories.containsKey(inventory);
+    }
+
     public void handleClick(InventoryClickEvent event) {
         InventoryHandler handler = activeInventories.get(event.getInventory());
         if (handler != null) {
