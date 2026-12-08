@@ -14,8 +14,8 @@ public enum TrollType {
     )),
     TNT("TNT Rain", "TNT", Arrays.asList(
             "&7Primed TNT spawns near",
-            "&7the player periodically.",
-            "&7It vanishes before exploding."
+            "&7the player with a flashing fuse.",
+            "&7It vanishes without exploding."
     )),
     LUCK("Bad Luck", "POISONOUS_POTATO", Arrays.asList(
             "&7Ores drop &fpoisonous potatoes",
@@ -37,7 +37,7 @@ public enum TrollType {
     HOTBAR_SHUFFLE("Hotbar Shuffle", "CHEST", Arrays.asList(
             "&7Randomly rearranges",
             "&7the player's hotbar",
-            "&7every &f5 seconds&7."
+            "&7after &f4 slot changes&7."
     )),
     SHIELD_DROP("Shield Drop", "SHIELD", Arrays.asList(
             "&7Forces the player to drop",
@@ -80,8 +80,8 @@ public enum TrollType {
             "&7No boss or raid actually spawns."
     )),
     CHICKEN_STALKER("Chicken Stalker", "CHICKEN_SPAWN_EGG", Arrays.asList(
-            "&7An invincible chicken follows you",
-            "&7and clucks incessantly in your ears."
+            "&7Invisible chickens follow and cluck.",
+            "&7Every meal adds one, up to &f10&7."
     )),
     PERSONAL_RAIN("Personal Rainstorm", "WATER_BUCKET", Arrays.asList(
             "&7A relentless personal rainstorm",

@@ -42,9 +42,17 @@ public class TrollCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        if (args[0].equalsIgnoreCase("reset")) {
+        if (args[0].equalsIgnoreCase("disableall") && args.length == 1) {
+            for (Player target : Bukkit.getOnlinePlayers()) {
+                plugin.getTrollManager().resetTrolls(target);
+            }
+            player.sendMessage(ChatColor.GREEN + "All active trolls have been cleared for every online player.");
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("reset") || args[0].equalsIgnoreCase("disableall")) {
             if (args.length < 2) {
-                player.sendMessage(ChatColor.RED + "Usage: /troll reset <player>");
+                player.sendMessage(ChatColor.RED + "Usage: /troll " + args[0].toLowerCase() + " <player>");
                 return true;
             }
             Player target = Bukkit.getPlayer(args[1]);
@@ -80,12 +88,14 @@ public class TrollCommand implements CommandExecutor, TabCompleter {
                 + ChatColor.GRAY + "- Browse all online players");
         player.sendMessage(ChatColor.RED + "/troll reset <player> "
                 + ChatColor.GRAY + "- Clear all active trolls");
+        player.sendMessage(ChatColor.RED + "/troll disableall [player] "
+                + ChatColor.GRAY + "- Clear trolls for one player or everyone");
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            List<String> options = new ArrayList<>(Arrays.asList("open", "reset"));
+            List<String> options = new ArrayList<>(Arrays.asList("open", "reset", "disableall"));
             Bukkit.getOnlinePlayers().stream()
                     .map(Player::getName)
                     .forEach(options::add);
@@ -93,7 +103,8 @@ public class TrollCommand implements CommandExecutor, TabCompleter {
                     .filter(s -> s.toLowerCase().startsWith(args[0].toLowerCase()))
                     .collect(Collectors.toList());
         }
-        if (args.length == 2 && args[0].equalsIgnoreCase("reset")) {
+        if (args.length == 2 && (args[0].equalsIgnoreCase("reset")
+                || args[0].equalsIgnoreCase("disableall"))) {
             return Bukkit.getOnlinePlayers().stream()
                     .map(Player::getName)
                     .filter(s -> s.toLowerCase().startsWith(args[1].toLowerCase()))

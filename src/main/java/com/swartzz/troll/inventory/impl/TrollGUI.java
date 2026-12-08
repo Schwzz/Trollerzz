@@ -62,6 +62,16 @@ public class TrollGUI extends InventoryGUI {
                     }));
         }
 
+        addButton(48, new InventoryButton()
+                .creator(p -> buildDisableAll())
+                .consumer(e -> {
+                    Player clicker = (Player) e.getWhoClicked();
+                    plugin.getTrollManager().resetTrolls(target);
+                    clicker.sendMessage(ChatColor.GREEN + "All active trolls have been cleared for "
+                            + ChatColor.WHITE + target.getName() + ChatColor.GREEN + ".");
+                    decorate(clicker);
+                }));
+
         addButton(49, new InventoryButton()
                 .creator(p -> buildClose())
                 .consumer(e -> e.getWhoClicked().closeInventory()));
@@ -110,6 +120,21 @@ public class TrollGUI extends InventoryGUI {
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
             meta.setDisplayName(" ");
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    private ItemStack buildDisableAll() {
+        ItemStack item = XMaterial.matchXMaterial("MILK_BUCKET")
+                .map(XMaterial::parseItem)
+                .orElseGet(this::buildClose);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(ChatColor.RED + "" + ChatColor.BOLD + "Disable All Trolls");
+            List<String> lore = new ArrayList<>();
+            lore.add(ChatColor.GRAY + "Clear every active troll for " + target.getName() + ".");
+            meta.setLore(lore);
             item.setItemMeta(meta);
         }
         return item;

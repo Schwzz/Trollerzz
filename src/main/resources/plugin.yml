@@ -6,7 +6,7 @@ author: Swartzz
 commands:
   troll:
     description: Open the troll system menu
-    usage: /troll <player|open|reset>
+    usage: /troll <player|open|reset|disableall>
     permission: troll.use
 permissions:
   troll.use:

@@ -14,11 +14,13 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.ExplosionPrimeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -72,6 +74,13 @@ public class TrollListener implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         plugin.getTrollManager().onPlayerQuit(event.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHotbarSwitch(PlayerItemHeldEvent event) {
+        if (event.getPreviousSlot() != event.getNewSlot()) {
+            plugin.getTrollManager().onHotbarSwitch(event.getPlayer());
+        }
     }
 
     @EventHandler
@@ -163,11 +172,31 @@ public class TrollListener implements Listener {
         }
     }
 
+    @EventHandler
+    public void onTntPrime(ExplosionPrimeEvent event) {
+        if (event.getEntity().hasMetadata("trollTNT")) {
+            event.setCancelled(true);
+            event.getEntity().remove();
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPhantomLootPickup(EntityPickupItemEvent event) {
         if (!event.getItem().hasMetadata("trollPhantomLoot")) return;
         event.setCancelled(true);
         plugin.getTrollManager().onPhantomLootPickup(event.getItem());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onChickenFoodConsumed(PlayerItemConsumeEvent event) {
+        Player player = event.getPlayer();
+        if (!event.getItem().getType().isEdible()
+                || !plugin.getTrollManager().isActive(player.getUniqueId(), TrollType.CHICKEN_STALKER)) return;
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (!event.isCancelled() && player.isOnline()) {
+                plugin.getTrollManager().addStalkerChicken(player);
+            }
+        });
     }
 
     @EventHandler
