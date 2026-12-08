@@ -78,6 +78,14 @@ public enum TrollType {
             "&7Shows a target-only Wither or Raid",
             "&7warning boss bar with a scary sound.",
             "&7No boss or raid actually spawns."
+    )),
+    CHICKEN_STALKER("Chicken Stalker", "CHICKEN_SPAWN_EGG", Arrays.asList(
+            "&7An invincible chicken follows you",
+            "&7and clucks incessantly in your ears."
+    )),
+    PERSONAL_RAIN("Personal Rainstorm", "WATER_BUCKET", Arrays.asList(
+            "&7A relentless personal rainstorm",
+            "&7with frequent thunder and lightning sounds."
     ));
 
     private final String displayName;

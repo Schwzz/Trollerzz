@@ -4,9 +4,11 @@ import com.cryptomorin.xseries.XSound;
 import com.cryptomorin.xseries.XMaterial;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.WeatherType;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
+import org.bukkit.entity.Chicken;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
@@ -41,10 +43,14 @@ public class TrollManager {
     private final Map<UUID, BukkitTask> gravityTasks = new HashMap<>();
     private final Map<UUID, BukkitTask> phantomLootTasks = new HashMap<>();
     private final Map<UUID, BukkitTask> fakeThreatTasks = new HashMap<>();
+    private final Map<UUID, BukkitTask> chickenTasks = new HashMap<>();
+    private final Map<UUID, BukkitTask> rainTasks = new HashMap<>();
     private final Map<UUID, BukkitTask> fakeThreatHideTasks = new HashMap<>();
     private final Map<UUID, UUID> phantomLootItems = new HashMap<>();
     private final Map<UUID, BossBar> fakeThreatBars = new HashMap<>();
     private final Map<UUID, UUID> hauntVillagers = new HashMap<>();
+    private final Map<UUID, UUID> stalkerChickens = new HashMap<>();
+    private final Map<UUID, WeatherType> previousWeather = new HashMap<>();
     private final Set<UUID> hauntCooldowns = new HashSet<>();
     private final Random random = new Random();
 
@@ -104,6 +110,8 @@ public class TrollManager {
             case GRAVITY_FLIP -> startGravityFlipTask(target);
             case PHANTOM_LOOT -> startPhantomLootTask(target);
             case FAKE_THREAT -> startFakeThreatTask(target);
+            case CHICKEN_STALKER -> startChickenTask(target);
+            case PERSONAL_RAIN -> startRainTask(target);
             default -> {}
         }
     }
@@ -129,6 +137,11 @@ public class TrollManager {
                 cancelTask(fakeThreatTasks, target.getUniqueId());
                 clearFakeThreatDisplay(target.getUniqueId());
             }
+            case CHICKEN_STALKER -> {
+                cancelTask(chickenTasks, target.getUniqueId());
+                removeStalkerChicken(target.getUniqueId());
+            }
+            case PERSONAL_RAIN -> stopRainTask(target);
             default -> {}
         }
     }
@@ -163,6 +176,8 @@ public class TrollManager {
                 case GRAVITY_FLIP -> startGravityFlipTask(player);
                 case PHANTOM_LOOT -> startPhantomLootTask(player);
                 case FAKE_THREAT -> startFakeThreatTask(player);
+                case CHICKEN_STALKER -> startChickenTask(player);
+                case PERSONAL_RAIN -> startRainTask(player);
                 default -> {}
             }
         }
@@ -265,6 +280,81 @@ public class TrollManager {
             }
         }, 10L, 10L);
         hauntTasks.put(uuid, task);
+    }
+
+    private void startRainTask(Player target) {
+        UUID uuid = target.getUniqueId();
+        stopRainTask(target);
+        previousWeather.put(uuid, target.getPlayerWeather());
+        target.setPlayerWeather(WeatherType.DOWNFALL);
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player == null || !player.isOnline()) {
+                cancelTask(rainTasks, uuid);
+                previousWeather.remove(uuid);
+                return;
+            }
+            String sound = random.nextBoolean() ? "ENTITY_LIGHTNING_BOLT_THUNDER" : "ENTITY_LIGHTNING_BOLT_IMPACT";
+            XSound.matchXSound(sound).ifPresent(s -> s.play(player));
+        }, 100L, 160L);
+        rainTasks.put(uuid, task);
+    }
+
+    private void stopRainTask(Player player) {
+        UUID uuid = player.getUniqueId();
+        cancelTask(rainTasks, uuid);
+        if (!previousWeather.containsKey(uuid)) return;
+        WeatherType weather = previousWeather.remove(uuid);
+        if (weather == null) player.resetPlayerWeather();
+        else player.setPlayerWeather(weather);
+    }
+
+    private void startChickenTask(Player target) {
+        UUID uuid = target.getUniqueId();
+        cancelTask(chickenTasks, uuid);
+        removeStalkerChicken(uuid);
+        int[] ticks = {0};
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player == null || !player.isOnline()) {
+                cancelTask(chickenTasks, uuid);
+                removeStalkerChicken(uuid);
+                return;
+            }
+            UUID chickenId = stalkerChickens.get(uuid);
+            Entity entity = chickenId == null ? null : Bukkit.getEntity(chickenId);
+            if (!(entity instanceof Chicken) || !entity.isValid() || entity.isDead()) {
+                Chicken chicken = player.getWorld().spawn(player.getLocation(), Chicken.class, c -> {
+                    c.setAI(false);
+                    c.setSilent(true);
+                    c.setInvulnerable(true);
+                    c.setCollidable(false);
+                    c.setPersistent(false);
+                    c.setRemoveWhenFarAway(false);
+                });
+                stalkerChickens.put(uuid, chicken.getUniqueId());
+                entity = chicken;
+            }
+            if (!entity.getWorld().equals(player.getWorld())
+                    || entity.getLocation().distanceSquared(player.getLocation()) > 9.0) {
+                Vector direction = player.getLocation().getDirection().setY(0);
+                if (direction.lengthSquared() < 0.01) direction = new Vector(0, 0, 1);
+                Location behind = player.getLocation().clone().subtract(direction.normalize().multiply(2));
+                entity.teleport(behind);
+            }
+            if (++ticks[0] % 4 == 0) {
+                XSound.matchXSound("ENTITY_CHICKEN_AMBIENT").ifPresent(sound -> sound.play(player));
+            }
+        }, 1L, 10L);
+        chickenTasks.put(uuid, task);
+    }
+
+    private void removeStalkerChicken(UUID playerUUID) {
+        UUID chickenUUID = stalkerChickens.remove(playerUUID);
+        if (chickenUUID != null) {
+            Entity chicken = Bukkit.getEntity(chickenUUID);
+            if (chicken != null) chicken.remove();
+        }
     }
 
     private void startHotbarShuffleTask(Player target) {
@@ -478,6 +568,8 @@ public class TrollManager {
         gravityTasks.values().forEach(BukkitTask::cancel);
         phantomLootTasks.values().forEach(BukkitTask::cancel);
         fakeThreatTasks.values().forEach(BukkitTask::cancel);
+        chickenTasks.values().forEach(BukkitTask::cancel);
+        rainTasks.values().forEach(BukkitTask::cancel);
         fakeThreatHideTasks.values().forEach(BukkitTask::cancel);
         soundTasks.clear();
         tntTasks.clear();
@@ -487,6 +579,8 @@ public class TrollManager {
         gravityTasks.clear();
         phantomLootTasks.clear();
         fakeThreatTasks.clear();
+        chickenTasks.clear();
+        rainTasks.clear();
         fakeThreatHideTasks.clear();
         phantomLootItems.values().forEach(itemUUID -> {
             Entity entity = Bukkit.getEntity(itemUUID);
@@ -500,6 +594,19 @@ public class TrollManager {
             if (e != null) e.remove();
         });
         hauntVillagers.clear();
+        stalkerChickens.values().forEach(chickenUUID -> {
+            Entity chicken = Bukkit.getEntity(chickenUUID);
+            if (chicken != null) chicken.remove();
+        });
+        stalkerChickens.clear();
+        previousWeather.forEach((uuid, weather) -> {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player != null) {
+                if (weather == null) player.resetPlayerWeather();
+                else player.setPlayerWeather(weather);
+            }
+        });
+        previousWeather.clear();
         hauntCooldowns.clear();
         playerData.clear();
     }
